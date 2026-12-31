@@ -1,0 +1,120 @@
+namespace spur.tensor
+  -- Tensor acceleration entrypoints backed by pure-SPUR CPU execution
+  -- (`matmul` and `scaledDotProductAttention`) with honest fallback reporting.
+
+  choice TensorGpuBackend
+    TensorGpuSpirvCoopMat
+    TensorGpuMslSimdgroup
+    TensorGpuWgslTiled
+  end
+
+  record TensorGpuMatmulReport
+    tensor: Tensor
+    backendName: String
+    spirvWordCount: Int
+    shaderSource: String
+    tileSize: Int
+  end
+
+  record TensorGpuAttentionReport
+    tensor: Tensor
+    backendName: String
+    spirvWordCount: Int
+    shaderSource: String
+    rowTileSize: Int
+    columnTileSize: Int
+  end
+
+  private function fallbackTileSize(backend: TensorGpuBackend) returns Int
+  do
+    return match backend
+      case TensorGpuSpirvCoopMat
+        16
+      case TensorGpuMslSimdgroup
+        8
+      case TensorGpuWgslTiled
+        16
+    end
+  end
+
+  private function validateMatrix2d(tensor: Tensor) returns Result<Tensor, TensorError> effects [alloc]
+  do
+    if listLength(tensor.shape) != 2
+      return Err(TensorError::RankMismatch)
+    end
+    let rows = listGet(tensor.shape, 0)
+    let columns = listGet(tensor.shape, 1)
+    if rows <= 0 or columns <= 0
+      return Err(TensorError::ShapeMismatch)
+    end
+    if tensorIsContiguous(tensor)
+      return Ok(tensor)
+    end
+    return Ok(tensorContiguous(tensor))
+  end
+
+  -- 2D matrix multiplication returning both result `Tensor` and execution report.
+  function tensorMatmulGpuWithReport(
+    left: Tensor,
+    right: Tensor,
+    backend: TensorGpuBackend
+  ) returns Result<TensorGpuMatmulReport, TensorError>
+    effects [alloc]
+  do
+    let denseLeft = try validateMatrix2d(left)
+    let denseRight = try validateMatrix2d(right)
+    if listGet(denseLeft.shape, 1) != listGet(denseRight.shape, 0)
+      return Err(TensorError::ShapeMismatch)
+    end
+    let resultTensor = try matmul(denseLeft, denseRight)
+    return Ok(TensorGpuMatmulReport(
+      tensor: resultTensor,
+      backendName: "cpu-fallback",
+      spirvWordCount: 0,
+      shaderSource: "",
+      tileSize: fallbackTileSize(backend),
+    ))
+  end
+
+  -- Drop-in replacement for `spur::tensor::matmul`.
+  function tensorMatmulGpu(left: Tensor, right: Tensor, backend: TensorGpuBackend) returns Result<Tensor, TensorError>
+    effects [alloc]
+  do
+    let report = try tensorMatmulGpuWithReport(left, right, backend)
+    return Ok(report.tensor)
+  end
+
+  -- FlashAttention entrypoint returning both output `Tensor` and execution report.
+  function tensorFlashAttentionGpuWithReport(
+    inputs: AttentionInputs,
+    backend: TensorGpuBackend
+  ) returns Result<TensorGpuAttentionReport, TensorError>
+    effects [alloc]
+  do
+    let denseQuery = try validateMatrix2d(inputs.query)
+    let denseKey = try validateMatrix2d(inputs.key)
+    let denseValue = try validateMatrix2d(inputs.value)
+    if listGet(denseKey.shape, 1) != listGet(denseQuery.shape, 1) or listGet(denseValue.shape, 0) != listGet(denseKey.shape, 0)
+      return Err(TensorError::ShapeMismatch)
+    end
+    let denseInputs = AttentionInputs(query: denseQuery, key: denseKey, value: denseValue, causal: inputs.causal)
+    let resultTensor = try scaledDotProductAttention(denseInputs)
+    let tile = fallbackTileSize(backend)
+    return Ok(TensorGpuAttentionReport(
+      tensor: resultTensor,
+      backendName: "cpu-fallback",
+      spirvWordCount: 0,
+      shaderSource: "",
+      rowTileSize: tile,
+      columnTileSize: tile,
+    ))
+  end
+
+  -- Drop-in replacement for `spur::tensor::scaledDotProductAttention`.
+  function tensorFlashAttentionGpu(inputs: AttentionInputs, backend: TensorGpuBackend) returns Result<Tensor, TensorError>
+    effects [alloc]
+  do
+    let report = try tensorFlashAttentionGpuWithReport(inputs, backend)
+    return Ok(report.tensor)
+  end
+end

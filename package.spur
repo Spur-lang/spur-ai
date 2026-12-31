@@ -1,0 +1,20 @@
+package spur_ai "0.1.0"
+  namespace "spur.ai"
+  description "Spur LLM SDK (Anthropic, MCP, SSE, agent loop, BPE, GGUF, quantization) and spur::tensor compute"
+  license "MIT"
+  sources [
+    "src/ai/sse.spur",
+    "src/ai/anthropic.spur",
+    "src/ai/mcp.spur",
+    "src/ai/agent.spur",
+    "src/ai/bpe.spur",
+    "src/ai/quant.spur",
+    "src/ai/gguf.spur",
+    "src/ai/weights.spur",
+    "src/tensor/tensor.spur",
+    "src/tensor/ops.spur",
+    "src/tensor/grad.spur",
+    "src/tensor/gpu_accel.spur",
+  ]
+  effects [alloc]
+end
