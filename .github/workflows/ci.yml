@@ -5,24 +5,59 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  SPUR3_SEED_URL: "https://github.com/Spur-lang/spur/releases/download/seed-v1/spur3-linux-x86_64"
+  SPUR3_SEED_SHA256: "a93ca55653fea1888c8ee476885a55d8be802b7457ac38ba2f1af4e63bec444b"
+
 jobs:
   spur-ai:
     name: spur-ai format, check, and native tests
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - name: Verify Spur sources if spur3 toolchain is installed
+      - uses: actions/checkout@v5
+      - name: Install native linker toolchain
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq clang lld
+      - name: Cache spur3 seed binary
+        uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/spur-seed
+          key: spur3-seed-${{ runner.os }}-${{ runner.arch }}-${{ env.SPUR3_SEED_SHA256 }}
+      - name: Fetch verified spur3 and Spur stdlib/runtime
         run: |
-          if ! command -v spur3 >/dev/null 2>&1; then
-            echo "spur3 not preinstalled on runner; skipping native Spur check until release artifact download is configured."
-            exit 0
+          set -euo pipefail
+          SEED="${{ runner.temp }}/spur-seed/spur3"
+          mkdir -p "$(dirname "$SEED")"
+          if ! echo "${SPUR3_SEED_SHA256}  ${SEED}" | sha256sum --check --strict - >/dev/null 2>&1; then
+            curl -fsSL --retry 3 -o "$SEED" "$SPUR3_SEED_URL"
+            echo "${SPUR3_SEED_SHA256}  ${SEED}" | sha256sum --check --strict -
           fi
-          STDLIB_FLAG=""
-          if [ -n "${SPUR_STDLIB:-}" ]; then
-            STDLIB_FLAG="--stdlib=${SPUR_STDLIB}"
-          fi
-          spur3 fmt --check src/ai/*.spur src/tensor/*.spur
-          spur3 check ${STDLIB_FLAG} src/ai/*.spur
-          spur3 check ${STDLIB_FLAG} src/tensor/*.spur
-          spur3 test --native ${STDLIB_FLAG} src/ai/*.spur
-          spur3 test --native ${STDLIB_FLAG} src/tensor/*.spur
+          chmod +x "$SEED"
+          SPUR_DIR="${{ runner.temp }}/spur"
+          rm -rf "$SPUR_DIR"
+          git clone --depth 1 https://github.com/Spur-lang/spur.git "$SPUR_DIR"
+          mkdir -p "$SPUR_DIR/bin"
+          cp "$SEED" "$SPUR_DIR/bin/spur3"
+          chmod +x "$SPUR_DIR/bin/spur3"
+      - name: Format, check, and run native tests (src/ai + src/tensor)
+        run: |
+          set -euo pipefail
+          REPO_DIR="$GITHUB_WORKSPACE"
+          SPUR_DIR="${{ runner.temp }}/spur"
+          SPUR3="$SPUR_DIR/bin/spur3"
+          STD="--stdlib=$SPUR_DIR/stdlib"
+          export SPUR_RUNTIME="$SPUR_DIR/runtime"
+
+          cd "$SPUR_DIR"
+          "$SPUR3" fmt --check "$REPO_DIR"/src/ai/*.spur "$REPO_DIR"/src/tensor/*.spur
+          "$SPUR3" check --no-hints "$STD" "$REPO_DIR"/src/ai/*.spur
+          "$SPUR3" check --no-hints "$STD" "$REPO_DIR"/src/tensor/*.spur
+          "$SPUR3" test --native "$STD" "$REPO_DIR"/src/ai/*.spur
+          "$SPUR3" test --native "$STD" "$REPO_DIR"/src/tensor/*.spur
