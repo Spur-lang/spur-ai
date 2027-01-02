@@ -1,4 +1,4 @@
-namespace spur.tensor
+namespace spur::tensor
   choice TapeOperation
     TapeLeaf
     TapeAdd

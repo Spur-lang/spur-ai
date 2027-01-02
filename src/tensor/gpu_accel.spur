@@ -1,4 +1,4 @@
-namespace spur.tensor
+namespace spur::tensor
   -- Tensor acceleration entrypoints backed by pure-SPUR CPU execution
   -- (`matmul` and `scaledDotProductAttention`) with honest fallback reporting.
 

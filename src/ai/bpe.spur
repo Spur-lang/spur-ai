@@ -1,4 +1,4 @@
-namespace spur.ai
+namespace spur::ai
   record BpePair
     first: Int
     second: Int
@@ -144,7 +144,7 @@ namespace spur.ai
 
   function bpeLookupMergeRank(vocab: BpeVocab, pair: BpePair) returns Option<Int>
   do
-    if not mapHas(vocab.merges, pair)
+    if not mapContains(vocab.merges, pair)
       return None
     end
     let entry = mapGet(vocab.merges, pair)
@@ -187,7 +187,7 @@ namespace spur.ai
     end
     for index in 0..count - 1
       let pair = BpePair(first: listGet(tokens, index), second: listGet(tokens, index + 1))
-      if mapHas(vocab.merges, pair)
+      if mapContains(vocab.merges, pair)
         let entry = mapGet(vocab.merges, pair)
         if not best.found or entry.rank < best.rank
           best = BestMerge(found: true, rank: entry.rank, pair: pair, mergedId: entry.mergedId)

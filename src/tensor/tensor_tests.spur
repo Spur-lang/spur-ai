@@ -1,4 +1,4 @@
-namespace spur.tensor
+namespace spur::tensor
   private function assertNear(actual: Float64, expected: Float64)
   do
     let diff = f64Abs(actual - expected)
@@ -256,8 +256,8 @@ namespace spur.tensor
 
     let step: Float64 = 0.00001
     for index in 0..6
-      var plusInput = listClone(inputData)
-      var minusInput = listClone(inputData)
+      var plusInput = inputData
+      var minusInput = inputData
       listSet(edit plusInput, index, listGet(inputData, index) + step)
       listSet(edit minusInput, index, listGet(inputData, index) - step)
       let numerical = (evalObjective(plusInput, weightData, biasData) - evalObjective(minusInput, weightData, biasData)) / (2.0 * step)
@@ -265,8 +265,8 @@ namespace spur.tensor
     end
 
     for index in 0..6
-      var plusWeight = listClone(weightData)
-      var minusWeight = listClone(weightData)
+      var plusWeight = weightData
+      var minusWeight = weightData
       listSet(edit plusWeight, index, listGet(weightData, index) + step)
       listSet(edit minusWeight, index, listGet(weightData, index) - step)
       let numerical = (evalObjective(inputData, plusWeight, biasData) - evalObjective(inputData, minusWeight, biasData)) / (2.0 * step)
@@ -274,8 +274,8 @@ namespace spur.tensor
     end
 
     for index in 0..4
-      var plusBias = listClone(biasData)
-      var minusBias = listClone(biasData)
+      var plusBias = biasData
+      var minusBias = biasData
       listSet(edit plusBias, index, listGet(biasData, index) + step)
       listSet(edit minusBias, index, listGet(biasData, index) - step)
       let numerical = (evalObjective(inputData, weightData, plusBias) - evalObjective(inputData, weightData, minusBias)) / (2.0 * step)

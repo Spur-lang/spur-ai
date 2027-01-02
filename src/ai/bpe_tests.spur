@@ -1,4 +1,4 @@
-namespace spur.ai
+namespace spur::ai
   test "bpe byte-level fallback roundtrips ASCII empty and multi-byte UTF-8" effects [alloc]
   do
     let vocab = bpeByteVocab()

@@ -1,4 +1,4 @@
-namespace spur.ai
+namespace spur::ai
   use stdlib::json
 
   use stdlib::text

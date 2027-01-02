@@ -1,4 +1,4 @@
-namespace spur.ai
+namespace spur::ai
   use stdlib::json
 
   test "sse parser handles chunk splits across frames comments multi-line data and DONE" effects [alloc]

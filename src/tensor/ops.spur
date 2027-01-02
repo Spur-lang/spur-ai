@@ -1,4 +1,4 @@
-namespace spur.tensor
+namespace spur::tensor
   record LayerNormConfig
     weight: Tensor
     bias: Tensor
@@ -93,8 +93,7 @@ namespace spur.tensor
     for index in 0..listLength(dense.data)
       listPush(edit output, listGet(dense.data, index) * factor)
     end
-    let shapeCopy = listClone(dense.shape)
-    return Tensor(shape: shapeCopy, strides: computeStrides(shapeCopy), offset: 0, data: output)
+    return Tensor(shape: dense.shape, strides: computeStrides(dense.shape), offset: 0, data: output)
   end
 
   function relu(tensor: Tensor) returns Tensor effects [alloc]
@@ -109,8 +108,7 @@ namespace spur.tensor
         listPush(edit output, 0.0)
       end
     end
-    let shapeCopy = listClone(dense.shape)
-    return Tensor(shape: shapeCopy, strides: computeStrides(shapeCopy), offset: 0, data: output)
+    return Tensor(shape: dense.shape, strides: computeStrides(dense.shape), offset: 0, data: output)
   end
 
   function silu(tensor: Tensor) returns Tensor effects [alloc]
@@ -121,8 +119,7 @@ namespace spur.tensor
       let item = listGet(dense.data, index)
       listPush(edit output, item * stableSigmoid(item))
     end
-    let shapeCopy = listClone(dense.shape)
-    return Tensor(shape: shapeCopy, strides: computeStrides(shapeCopy), offset: 0, data: output)
+    return Tensor(shape: dense.shape, strides: computeStrides(dense.shape), offset: 0, data: output)
   end
 
   function gelu(tensor: Tensor) returns Tensor effects [alloc]
@@ -136,8 +133,7 @@ namespace spur.tensor
       let inner = sqrtTwoOverPi * (item + cubicCoeff * item * item * item)
       listPush(edit output, 0.5 * item * (1.0 + stableTanh(inner)))
     end
-    let shapeCopy = listClone(dense.shape)
-    return Tensor(shape: shapeCopy, strides: computeStrides(shapeCopy), offset: 0, data: output)
+    return Tensor(shape: dense.shape, strides: computeStrides(dense.shape), offset: 0, data: output)
   end
 
   private function matmul2dDense(left: Tensor, right: Tensor) returns Result<Tensor, TensorError> effects [alloc]

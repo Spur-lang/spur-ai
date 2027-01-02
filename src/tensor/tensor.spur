@@ -1,4 +1,4 @@
-namespace spur.tensor
+namespace spur::tensor
   choice TensorError
     EmptyShape
     NegativeDimension
@@ -70,10 +70,8 @@ namespace spur.tensor
     if listLength(data) != expected
       return Err(TensorError::DataLengthMismatch)
     end
-    let copiedShape = listClone(shape)
-    let copiedData = listClone(data)
-    let strides = computeStrides(copiedShape)
-    return Ok(Tensor(shape: copiedShape, strides: strides, offset: 0, data: copiedData))
+    let strides = computeStrides(shape)
+    return Ok(Tensor(shape: shape, strides: strides, offset: 0, data: data))
   end
 
   function tensorFull(shape: List<Int>, fillValue: Float64) returns Result<Tensor, TensorError> effects [alloc]
@@ -83,9 +81,8 @@ namespace spur.tensor
     for index in 0..total
       listPush(edit data, fillValue)
     end
-    let copiedShape = listClone(shape)
-    let strides = computeStrides(copiedShape)
-    return Ok(Tensor(shape: copiedShape, strides: strides, offset: 0, data: data))
+    let strides = computeStrides(shape)
+    return Ok(Tensor(shape: shape, strides: strides, offset: 0, data: data))
   end
 
   function tensorZeros(shape: List<Int>) returns Result<Tensor, TensorError> effects [alloc]
@@ -186,10 +183,10 @@ namespace spur.tensor
 
   function tensorContiguous(tensor: Tensor) returns Tensor effects [alloc]
   do
-    let shapeCopy = listClone(tensor.shape)
+    let shapeCopy = tensor.shape
     let newStrides = computeStrides(shapeCopy)
     if tensorIsContiguous(tensor)
-      return Tensor(shape: shapeCopy, strides: newStrides, offset: 0, data: listClone(tensor.data))
+      return Tensor(shape: shapeCopy, strides: newStrides, offset: 0, data: tensor.data)
     end
     let rank = listLength(shapeCopy)
     let total = tensorSize(tensor)
@@ -233,9 +230,8 @@ namespace spur.tensor
     else
       tensorContiguous(tensor)
     end
-    let shapeCopy = listClone(newShape)
-    let strides = computeStrides(shapeCopy)
-    return Ok(Tensor(shape: shapeCopy, strides: strides, offset: 0, data: dense.data))
+    let strides = computeStrides(newShape)
+    return Ok(Tensor(shape: newShape, strides: strides, offset: 0, data: dense.data))
   end
 
   function tensorTranspose(tensor: Tensor, axes: TensorAxisPair) returns Result<Tensor, TensorError> effects [alloc]
@@ -244,8 +240,8 @@ namespace spur.tensor
     if axes.firstAxis < 0 or axes.firstAxis >= rank or axes.secondAxis < 0 or axes.secondAxis >= rank
       return Err(TensorError::InvalidAxis)
     end
-    var nextShape = listClone(tensor.shape)
-    var nextStrides = listClone(tensor.strides)
+    var nextShape = tensor.shape
+    var nextStrides = tensor.strides
     let firstExtent = listGet(nextShape, axes.firstAxis)
     let secondExtent = listGet(nextShape, axes.secondAxis)
     listSet(edit nextShape, axes.firstAxis, secondExtent)
@@ -254,7 +250,7 @@ namespace spur.tensor
     let secondStride = listGet(nextStrides, axes.secondAxis)
     listSet(edit nextStrides, axes.firstAxis, secondStride)
     listSet(edit nextStrides, axes.secondAxis, firstStride)
-    return Ok(Tensor(shape: nextShape, strides: nextStrides, offset: tensor.offset, data: listClone(tensor.data)))
+    return Ok(Tensor(shape: nextShape, strides: nextStrides, offset: tensor.offset, data: tensor.data))
   end
 
   function tensorTranspose2d(tensor: Tensor) returns Result<Tensor, TensorError> effects [alloc]
@@ -275,9 +271,9 @@ namespace spur.tensor
     if range.start < 0 or range.stop < range.start or range.stop > extent
       return Err(TensorError::InvalidSlice)
     end
-    var nextShape = listClone(tensor.shape)
+    var nextShape = tensor.shape
     listSet(edit nextShape, range.axis, range.stop - range.start)
     let nextOffset = tensor.offset + range.start * listGet(tensor.strides, range.axis)
-    return Ok(Tensor(shape: nextShape, strides: listClone(tensor.strides), offset: nextOffset, data: listClone(tensor.data)))
+    return Ok(Tensor(shape: nextShape, strides: tensor.strides, offset: nextOffset, data: tensor.data))
   end
 end

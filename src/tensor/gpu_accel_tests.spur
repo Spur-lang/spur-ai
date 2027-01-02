@@ -1,4 +1,4 @@
-namespace spur.tensor
+namespace spur::tensor
   private function assertTensorClose(actual: Tensor, expected: Tensor)
   do
     assert(tensorShapesEqual(actual.shape, expected.shape))
